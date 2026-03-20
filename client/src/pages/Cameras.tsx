@@ -306,7 +306,23 @@ const Cameras: React.FC = () => {
 
   return (
     <div>
-      <Card>
+      {/* 页面标题 */}
+      <div style={{ marginBottom: 24 }}>
+        <h2
+          style={{ fontSize: 20, fontWeight: 600, color: "#1a1a1a", margin: 0 }}
+        >
+          摄像头管理
+        </h2>
+        <p style={{ fontSize: 14, color: "#9ca3af", margin: "4px 0 0 0" }}>
+          管理摄像头节点与实时预览
+        </p>
+      </div>
+
+      <Card
+        bordered={false}
+        style={{ borderRadius: 12 }}
+        bodyStyle={{ padding: 24 }}
+      >
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
           <Col xs={24} sm={8}>
             <Input.Search
