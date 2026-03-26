@@ -13,15 +13,16 @@ import {
   Image,
   Modal,
   message,
+  Empty,
 } from "antd";
 import {
   DownloadOutlined,
   EyeOutlined,
   DeleteOutlined,
   ReloadOutlined,
+  EnvironmentOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import dayjs from "dayjs";
 import { itemApi } from "../services/api";
 
 interface ItemRecord {
@@ -47,6 +48,19 @@ interface ItemType {
   color: string;
 }
 
+interface LatestLocationRecord {
+  id: number;
+  item_name: string;
+  location_desc: string;
+  confidence: number;
+  recognized_at: string;
+  camera_name: string;
+  camera_location?: string;
+  item_type_name: string;
+  item_type_color: string;
+  image_path?: string;
+}
+
 const Records: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState<ItemRecord[]>([]);
@@ -62,6 +76,9 @@ const Records: React.FC = () => {
     end_date: undefined as string | undefined,
   });
   const [previewRecord, setPreviewRecord] = useState<ItemRecord | null>(null);
+  const [latestLocationLoading, setLatestLocationLoading] = useState(false);
+  const [latestLocation, setLatestLocation] =
+    useState<LatestLocationRecord | null>(null);
 
   useEffect(() => {
     fetchItemTypes();
@@ -70,6 +87,10 @@ const Records: React.FC = () => {
   useEffect(() => {
     fetchRecords();
   }, [page, filters]);
+
+  useEffect(() => {
+    fetchLatestLocation();
+  }, []);
 
   const fetchItemTypes = async () => {
     try {
@@ -94,6 +115,20 @@ const Records: React.FC = () => {
       message.error("获取记录失败");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchLatestLocation = async () => {
+    setLatestLocationLoading(true);
+    try {
+      const res = await itemApi.getLatestLocation({
+        item_type_name: "手机",
+      });
+      setLatestLocation(res.data);
+    } catch (error) {
+      message.error("获取手机最后位置失败");
+    } finally {
+      setLatestLocationLoading(false);
     }
   };
 
@@ -126,6 +161,7 @@ const Records: React.FC = () => {
       await itemApi.deleteRecord(id);
       message.success("删除成功");
       fetchRecords();
+      fetchLatestLocation();
     } catch (error) {
       message.error("删除失败");
     }
@@ -239,6 +275,63 @@ const Records: React.FC = () => {
         style={{ borderRadius: 12 }}
         bodyStyle={{ padding: 24 }}
       >
+        <Card
+          size="small"
+          loading={latestLocationLoading}
+          style={{
+            marginBottom: 16,
+            borderRadius: 12,
+            background: "linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)",
+            border: "1px solid #bbf7d0",
+          }}
+          bodyStyle={{ padding: 20 }}
+        >
+          {latestLocation ? (
+            <Row gutter={[16, 16]} align="middle">
+              <Col xs={24} md={16}>
+                <Space direction="vertical" size={6}>
+                  <Space size={8}>
+                    <EnvironmentOutlined style={{ color: "#059669" }} />
+                    <span style={{ fontSize: 16, fontWeight: 600 }}>
+                      手机最后位置
+                    </span>
+                    <Tag color={latestLocation.item_type_color}>
+                      {latestLocation.item_type_name}
+                    </Tag>
+                  </Space>
+                  <div
+                    style={{ fontSize: 24, fontWeight: 600, color: "#065f46" }}
+                  >
+                    {latestLocation.location_desc || "未填写"}
+                  </div>
+                  <div style={{ color: "#4b5563" }}>
+                    来自 {latestLocation.camera_name}
+                    {latestLocation.camera_location
+                      ? ` · ${latestLocation.camera_location}`
+                      : ""}
+                  </div>
+                  <div style={{ color: "#6b7280", fontSize: 12 }}>
+                    最近识别时间：
+                    {new Date(latestLocation.recognized_at).toLocaleString()}
+                    {" · "}
+                    置信度 {(latestLocation.confidence * 100).toFixed(1)}%
+                  </div>
+                </Space>
+              </Col>
+              <Col xs={24} md={8} style={{ textAlign: "right" }}>
+                <Button icon={<ReloadOutlined />} onClick={fetchLatestLocation}>
+                  刷新最后位置
+                </Button>
+              </Col>
+            </Row>
+          ) : (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="还没有手机识别记录"
+            />
+          )}
+        </Card>
+
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
           <Col xs={24} sm={6}>
             <Input.Search
@@ -277,7 +370,13 @@ const Records: React.FC = () => {
           </Col>
           <Col xs={24} sm={8} style={{ textAlign: "right" }}>
             <Space>
-              <Button icon={<ReloadOutlined />} onClick={fetchRecords}>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={() => {
+                  fetchRecords();
+                  fetchLatestLocation();
+                }}
+              >
                 刷新
               </Button>
               <Button

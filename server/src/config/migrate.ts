@@ -1,7 +1,7 @@
-import { query } from './database';
+import { query } from "./database";
 
 const createTables = async () => {
-  console.log('Running database migrations...');
+  console.log("Running database migrations...");
 
   await query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -57,8 +57,8 @@ const createTables = async () => {
       item_type_id INTEGER REFERENCES item_types(id),
       item_name VARCHAR(100),
       location_desc VARCHAR(200),
-      image_path VARCHAR(500),
-      thumbnail_path VARCHAR(500),
+      image_path TEXT,
+      thumbnail_path TEXT,
       confidence DECIMAL(5,2),
       bbox_x INTEGER,
       bbox_y INTEGER,
@@ -68,6 +68,12 @@ const createTables = async () => {
       recognized_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+  `);
+
+  await query(`
+    ALTER TABLE item_records
+    ALTER COLUMN image_path TYPE TEXT,
+    ALTER COLUMN thumbnail_path TYPE TEXT;
   `);
 
   await query(`
@@ -116,7 +122,7 @@ const createTables = async () => {
     CREATE INDEX IF NOT EXISTS idx_alerts_is_read ON alerts(is_read);
   `);
 
-  console.log('Database migrations completed successfully!');
+  console.log("Database migrations completed successfully!");
 };
 
 export default createTables;
@@ -125,7 +131,7 @@ if (require.main === module) {
   createTables()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('Migration failed:', err);
+      console.error("Migration failed:", err);
       process.exit(1);
     });
 }

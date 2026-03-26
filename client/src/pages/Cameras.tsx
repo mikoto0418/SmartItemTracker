@@ -13,8 +13,9 @@ import {
   Row,
   Col,
   Select,
-  Tabs,
   Divider,
+  Image,
+  Alert,
 } from "antd";
 import {
   PlusOutlined,
@@ -23,11 +24,11 @@ import {
   EyeOutlined,
   ReloadOutlined,
   CameraOutlined,
-  StopOutlined,
   MobileOutlined,
+  ScanOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import { cameraApi } from "../services/api";
+import { cameraApi, itemApi } from "../services/api";
 
 interface Camera {
   id: number;
@@ -50,6 +51,15 @@ interface CameraDevice {
   label: string;
 }
 
+interface DetectedRecord {
+  id: number;
+  item_name: string;
+  location_desc: string;
+  confidence: number;
+  recognized_at: string;
+  camera_name: string;
+}
+
 const Cameras: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [cameras, setCameras] = useState<Camera[]>([]);
@@ -69,6 +79,13 @@ const Cameras: React.FC = () => {
   const [devices, setDevices] = useState<CameraDevice[]>([]);
   const [selectedDevice, setSelectedDevice] = useState<string>("");
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [captureImage, setCaptureImage] = useState<string>("");
+  const [captureTime, setCaptureTime] = useState<string>("");
+  const [detecting, setDetecting] = useState(false);
+  const [locationInput, setLocationInput] = useState("");
+  const [lastDetectedRecord, setLastDetectedRecord] =
+    useState<DetectedRecord | null>(null);
 
   useEffect(() => {
     fetchCameras();
@@ -135,6 +152,67 @@ const Cameras: React.FC = () => {
     }
   }, [stream]);
 
+  const captureLocalFrame = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current || !isCameraActive) {
+      message.warning("请先启动摄像头");
+      return "";
+    }
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+
+    if (!video.videoWidth || !video.videoHeight) {
+      message.warning("摄像头画面尚未就绪");
+      return "";
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      message.error("截图失败");
+      return "";
+    }
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = canvas.toDataURL("image/jpeg", 0.85);
+    setCaptureImage(imageData);
+    setCaptureTime(new Date().toISOString());
+    message.success("已抓取当前画面");
+    return imageData;
+  }, [isCameraActive]);
+
+  const handleDetectMobile = useCallback(async () => {
+    const location = locationInput.trim();
+    if (!location) {
+      message.warning("请先填写手机所在位置");
+      return;
+    }
+
+    const imageData = captureImage || captureLocalFrame();
+    if (!imageData) {
+      return;
+    }
+
+    setDetecting(true);
+    try {
+      const res = await itemApi.detectLocalPhone({
+        item_name: "手机",
+        location_desc: location,
+        image_path: imageData,
+        confidence: 0.92,
+      });
+
+      setLastDetectedRecord(res.data);
+      message.success("手机已识别并记录最后位置");
+    } catch (error: any) {
+      message.error(error?.error || "手机识别记录失败");
+    } finally {
+      setDetecting(false);
+    }
+  }, [captureImage, captureLocalFrame, locationInput]);
+
   // 清理摄像头资源
   useEffect(() => {
     return () => {
@@ -154,6 +232,7 @@ const Cameras: React.FC = () => {
   const handleCloseLocalCamera = () => {
     stopLocalCamera();
     setLocalCameraVisible(false);
+    setCaptureImage("");
   };
 
   const fetchCameras = async () => {
@@ -422,11 +501,11 @@ const Cameras: React.FC = () => {
 
       {/* 本地摄像头预览 */}
       <Modal
-        title="本地摄像头预览"
+        title="本地摄像头手机识别"
         open={localCameraVisible}
         onCancel={handleCloseLocalCamera}
         footer={null}
-        width={720}
+        width={880}
       >
         <div style={{ marginBottom: 16 }}>
           <Space>
@@ -449,49 +528,132 @@ const Cameras: React.FC = () => {
             >
               {isCameraActive ? "停止" : "启动"}
             </Button>
+            <Button onClick={captureLocalFrame} disabled={!isCameraActive}>
+              截图
+            </Button>
+            <Button
+              type="primary"
+              icon={<ScanOutlined />}
+              loading={detecting}
+              disabled={!isCameraActive}
+              onClick={handleDetectMobile}
+            >
+              识别手机并记录
+            </Button>
           </Space>
         </div>
 
-        <div
-          style={{
-            position: "relative",
-            width: "100%",
-            backgroundColor: "#000",
-            borderRadius: 8,
-            overflow: "hidden",
-          }}
-        >
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            style={{
-              width: "100%",
-              display: isCameraActive ? "block" : "none",
-            }}
-          />
-          {!isCameraActive && (
+        <Input
+          placeholder="输入手机当前位置，例如：办公桌左侧充电器旁"
+          value={locationInput}
+          onChange={(e) => setLocationInput(e.target.value)}
+          style={{ marginBottom: 16 }}
+        />
+
+        <Row gutter={16}>
+          <Col xs={24} lg={14}>
             <div
               style={{
+                position: "relative",
                 width: "100%",
-                height: 360,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#666",
+                backgroundColor: "#000",
+                borderRadius: 8,
+                overflow: "hidden",
               }}
             >
-              点击"启动"按钮开启摄像头
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{
+                  width: "100%",
+                  display: isCameraActive ? "block" : "none",
+                }}
+              />
+              {!isCameraActive && (
+                <div
+                  style={{
+                    width: "100%",
+                    height: 360,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#666",
+                  }}
+                >
+                  点击"启动"按钮开启摄像头
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </Col>
+          <Col xs={24} lg={10}>
+            <Card
+              size="small"
+              title="识别结果"
+              style={{ borderRadius: 8, minHeight: 360 }}
+            >
+              {captureImage ? (
+                <Space direction="vertical" size={12} style={{ width: "100%" }}>
+                  <Image
+                    src={captureImage}
+                    alt="本地摄像头截图"
+                    style={{ width: "100%", borderRadius: 8 }}
+                  />
+                  <div style={{ color: "#666", fontSize: 12 }}>
+                    截图时间：
+                    {captureTime ? new Date(captureTime).toLocaleString() : "-"}
+                  </div>
+                </Space>
+              ) : (
+                <div style={{ color: "#999" }}>
+                  先截图，再执行“识别手机并记录”。
+                </div>
+              )}
+
+              {lastDetectedRecord && (
+                <Alert
+                  style={{ marginTop: 16 }}
+                  type="success"
+                  showIcon
+                  message="最近一次识别已入库"
+                  description={
+                    <Space direction="vertical" size={4}>
+                      <span>
+                        物品：
+                        <Tag color="green">{lastDetectedRecord.item_name}</Tag>
+                      </span>
+                      <span>位置：{lastDetectedRecord.location_desc}</span>
+                      <span>
+                        置信度：
+                        {(lastDetectedRecord.confidence * 100).toFixed(1)}%
+                      </span>
+                      <span>
+                        时间：
+                        {new Date(
+                          lastDetectedRecord.recognized_at,
+                        ).toLocaleString()}
+                      </span>
+                    </Space>
+                  }
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
 
         <Divider />
         <div style={{ color: "#999", fontSize: 12 }}>
-          <p>提示：本地摄像头通过浏览器 WebRTC 接入，可用于实时预览和截图。</p>
+          <p>
+            提示：本地摄像头通过浏览器 WebRTC
+            接入，可用于实时预览、截图和手机识别入库。
+          </p>
           <p>手机摄像头：使用手机浏览器访问本页面，选择后置摄像头即可。</p>
+          <p>
+            当前版本先实现“手机”这一类物品的核心闭环，后续可替换为真实目标检测模型。
+          </p>
         </div>
+        <canvas ref={canvasRef} style={{ display: "none" }} />
       </Modal>
     </div>
   );
