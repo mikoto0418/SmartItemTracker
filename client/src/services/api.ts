@@ -45,13 +45,44 @@ export const cameraApi = {
   deleteCamera: (id: number) => api.delete(`/cameras/${id}`),
 };
 
+export const captureApi = {
+  getCaptures: (params?: any) => api.get("/captures", { params }),
+  getCameraCaptures: (cameraId: number, params?: any) =>
+    api.get(`/cameras/${cameraId}/captures`, { params }),
+  createCameraCapture: (cameraId: number, data: any) =>
+    api.post(`/cameras/${cameraId}/captures`, data),
+  createLocalBrowserCapture: (data: any) =>
+    api.post("/captures/local-browser", data),
+  detectCapturePreview: (id: number, data?: any) =>
+    api.post(`/captures/${id}/detect-preview`, data),
+  applyCaptureDetection: (id: number, data: any) =>
+    api.post(`/captures/${id}/detect-apply`, data),
+  cancelCaptureDetection: (id: number) =>
+    api.post(`/captures/${id}/detect-cancel`),
+  detectCapture: (id: number) => api.post(`/captures/${id}/detect`),
+  convertCaptureToRecord: (id: number, data: any) =>
+    api.post(`/captures/${id}/recognize`, data),
+  deleteCapture: (id: number) => api.delete(`/captures/${id}`),
+};
+
 export const itemApi = {
   getRecords: (params?: any) => api.get("/items", { params }),
   getRecord: (id: number) => api.get(`/items/${id}`),
+  previewRedetectRecord: (id: number) =>
+    api.post(`/items/${id}/redetect-preview`),
+  applyRedetectRecord: (id: number, data: any) =>
+    api.post(`/items/${id}/redetect-apply`, data),
   createRecord: (data: any) => api.post("/items", data),
   detectLocalPhone: (data: any) => api.post("/items/local-detect", data),
   deleteRecord: (id: number) => api.delete(`/items/${id}`),
   getTypes: () => api.get("/items/types"),
+  getAutoDetectRules: () => api.get("/items/auto-detect-rules"),
+  createAutoDetectRule: (data: any) =>
+    api.post("/items/auto-detect-rules", data),
+  updateAutoDetectRule: (id: number, data: any) =>
+    api.put(`/items/auto-detect-rules/${id}`, data),
+  deleteAutoDetectRule: (id: number) =>
+    api.delete(`/items/auto-detect-rules/${id}`),
   getLatestLocation: (params?: any) =>
     api.get("/items/latest-location", { params }),
   createType: (data: any) => api.post("/items/types", data),

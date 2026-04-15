@@ -1,74 +1,170 @@
-import { Response } from 'express';
-import { query } from '../config/database';
-import { getCache, setCache } from '../config/redis';
-import { AuthRequest } from '../middleware/auth';
+import { Response } from "express";
+import { query, withTransaction } from "../config/database";
+import { getCache, setCache } from "../config/redis";
+import { AuthRequest } from "../middleware/auth";
+import {
+  appendCameraScope,
+  getAccessibleCameraIds,
+  isAdminUser,
+} from "../services/accessScope";
+
+const buildEmptyStats = () => ({
+  todayRecognitions: 0,
+  totalCameras: 0,
+  onlineCameras: 0,
+  activeAlerts: 0,
+  recognitionTrend: [],
+  itemDistribution: [],
+  hourlyDistribution: [],
+});
 
 export const getDashboardStats = async (req: AuthRequest, res: Response) => {
   try {
-    const cacheKey = 'dashboard:stats';
+    const cacheKey = isAdminUser(req.user!)
+      ? "dashboard:stats:admin"
+      : `dashboard:stats:user:${req.user!.id}`;
     const cached = await getCache(cacheKey);
     if (cached) {
       return res.json({ success: true, data: cached });
     }
 
+    const accessibleCameraIds = await getAccessibleCameraIds(req.user!);
+    if (
+      !isAdminUser(req.user!) &&
+      accessibleCameraIds !== null &&
+      accessibleCameraIds.length === 0
+    ) {
+      const emptyStats = buildEmptyStats();
+      await setCache(cacheKey, emptyStats, 60);
+      return res.json({ success: true, data: emptyStats });
+    }
+
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
+    const todayWhereConditions = ["recognized_at >= $1"];
+    const todayParams: any[] = [todayStart];
+    appendCameraScope(
+      req.user!,
+      "camera_id",
+      todayWhereConditions,
+      todayParams,
+      2,
+      accessibleCameraIds,
+    );
     const todayResult = await query(
-      'SELECT COUNT(*) FROM item_records WHERE recognized_at >= $1',
-      [todayStart]
+      `SELECT COUNT(*)
+         FROM item_records
+        WHERE ${todayWhereConditions.join(" AND ")}`,
+      todayParams,
     );
-    const todayRecognitions = parseInt(todayResult.rows[0].count);
+    const todayRecognitions = parseInt(todayResult.rows[0].count, 10);
 
+    const cameraWhereConditions: string[] = [];
+    const cameraParams: any[] = [];
+    appendCameraScope(
+      req.user!,
+      "id",
+      cameraWhereConditions,
+      cameraParams,
+      1,
+      accessibleCameraIds,
+    );
+    const cameraWhereClause =
+      cameraWhereConditions.length > 0
+        ? `WHERE ${cameraWhereConditions.join(" AND ")}`
+        : "";
     const cameraResult = await query(
-      `SELECT
-         COUNT(*) as total,
-         COUNT(CASE WHEN status = 'online' THEN 1 END) as online
-       FROM cameras`
+      `SELECT COUNT(*) as total,
+              COUNT(CASE WHEN status = 'online' THEN 1 END) as online
+         FROM cameras
+         ${cameraWhereClause}`,
+      cameraParams,
     );
-    const totalCameras = parseInt(cameraResult.rows[0].total);
-    const onlineCameras = parseInt(cameraResult.rows[0].online);
+    const totalCameras = parseInt(cameraResult.rows[0].total, 10);
+    const onlineCameras = parseInt(cameraResult.rows[0].online, 10);
 
-    const alertResult = await query(
-      'SELECT COUNT(*) FROM alerts WHERE is_read = false'
+    let alertQuery = "SELECT COUNT(*) FROM alerts WHERE is_read = false";
+    let alertParams: any[] = [];
+    if (!isAdminUser(req.user!) && accessibleCameraIds !== null) {
+      alertQuery += " AND (camera_id IS NULL OR camera_id = ANY($1))";
+      alertParams = [accessibleCameraIds];
+    }
+    const alertResult = await query(alertQuery, alertParams);
+    const activeAlerts = parseInt(alertResult.rows[0].count, 10);
+
+    const trendWhereConditions = [`recognized_at >= NOW() - INTERVAL '7 days'`];
+    const trendParams: any[] = [];
+    appendCameraScope(
+      req.user!,
+      "camera_id",
+      trendWhereConditions,
+      trendParams,
+      1,
+      accessibleCameraIds,
     );
-    const activeAlerts = parseInt(alertResult.rows[0].count);
-
     const trendResult = await query(
       `SELECT DATE(recognized_at) as date, COUNT(*) as count
-       FROM item_records
-       WHERE recognized_at >= NOW() - INTERVAL '7 days'
-       GROUP BY DATE(recognized_at)
-       ORDER BY date`
+         FROM item_records
+        WHERE ${trendWhereConditions.join(" AND ")}
+        GROUP BY DATE(recognized_at)
+        ORDER BY date`,
+      trendParams,
     );
-    const recognitionTrend = trendResult.rows.map((r: any) => ({
-      date: r.date.toISOString().split('T')[0],
-      count: parseInt(r.count),
+    const recognitionTrend = trendResult.rows.map((row: any) => ({
+      date: row.date.toISOString().split("T")[0],
+      count: parseInt(row.count, 10),
     }));
 
+    const distributionWhereConditions = [
+      `ir.recognized_at >= NOW() - INTERVAL '30 days'`,
+    ];
+    const distributionParams: any[] = [];
+    appendCameraScope(
+      req.user!,
+      "ir.camera_id",
+      distributionWhereConditions,
+      distributionParams,
+      1,
+      accessibleCameraIds,
+    );
     const distributionResult = await query(
       `SELECT it.name, COUNT(*) as count
-       FROM item_records ir
-       JOIN item_types it ON ir.item_type_id = it.id
-       WHERE ir.recognized_at >= NOW() - INTERVAL '30 days'
-       GROUP BY it.name
-       ORDER BY count DESC`
+         FROM item_records ir
+         JOIN item_types it ON ir.item_type_id = it.id
+        WHERE ${distributionWhereConditions.join(" AND ")}
+        GROUP BY it.name
+        ORDER BY count DESC`,
+      distributionParams,
     );
-    const itemDistribution = distributionResult.rows.map((r: any) => ({
-      name: r.name,
-      value: parseInt(r.count),
+    const itemDistribution = distributionResult.rows.map((row: any) => ({
+      name: row.name,
+      value: parseInt(row.count, 10),
     }));
 
+    const hourlyWhereConditions = [
+      `recognized_at >= NOW() - INTERVAL '24 hours'`,
+    ];
+    const hourlyParams: any[] = [];
+    appendCameraScope(
+      req.user!,
+      "camera_id",
+      hourlyWhereConditions,
+      hourlyParams,
+      1,
+      accessibleCameraIds,
+    );
     const hourlyResult = await query(
       `SELECT EXTRACT(HOUR FROM recognized_at) as hour, COUNT(*) as count
-       FROM item_records
-       WHERE recognized_at >= NOW() - INTERVAL '24 hours'
-       GROUP BY EXTRACT(HOUR FROM recognized_at)
-       ORDER BY hour`
+         FROM item_records
+        WHERE ${hourlyWhereConditions.join(" AND ")}
+        GROUP BY EXTRACT(HOUR FROM recognized_at)
+        ORDER BY hour`,
+      hourlyParams,
     );
-    const hourlyDistribution = hourlyResult.rows.map((r: any) => ({
-      hour: parseInt(r.hour),
-      count: parseInt(r.count),
+    const hourlyDistribution = hourlyResult.rows.map((row: any) => ({
+      hour: parseInt(row.hour, 10),
+      count: parseInt(row.count, 10),
     }));
 
     const stats = {
@@ -82,35 +178,38 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
     };
 
     await setCache(cacheKey, stats, 60);
-
     res.json({ success: true, data: stats });
   } catch (error) {
-    console.error('Get dashboard stats error:', error);
-    res.status(500).json({ success: false, error: '获取统计数据失败' });
+    console.error("Get dashboard stats error:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to fetch dashboard stats" });
   }
 };
 
 export const getSystemConfigs = async (req: AuthRequest, res: Response) => {
   try {
     const { category } = req.query;
-
-    let whereClause = '';
+    let whereClause = "";
     const params: any[] = [];
 
     if (category) {
-      whereClause = 'WHERE category = $1';
+      whereClause = "WHERE category = $1";
       params.push(category);
     }
 
     const result = await query(
-      `SELECT * FROM system_configs ${whereClause} ORDER BY category, key`,
-      params
+      `SELECT *
+         FROM system_configs
+         ${whereClause}
+        ORDER BY category, key`,
+      params,
     );
 
     res.json({ success: true, data: result.rows });
   } catch (error) {
-    console.error('Get system configs error:', error);
-    res.status(500).json({ success: false, error: '获取配置失败' });
+    console.error("Get system configs error:", error);
+    res.status(500).json({ success: false, error: "Failed to fetch configs" });
   }
 };
 
@@ -121,65 +220,90 @@ export const updateSystemConfig = async (req: AuthRequest, res: Response) => {
 
     const result = await query(
       `UPDATE system_configs
-       SET value = $1, updated_by = $2, updated_at = CURRENT_TIMESTAMP
-       WHERE key = $3
-       RETURNING *`,
-      [value, req.user!.id, key]
+          SET value = $1,
+              updated_by = $2,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE key = $3
+      RETURNING *`,
+      [value, req.user!.id, key],
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, error: '配置项不存在' });
+      return res
+        .status(404)
+        .json({ success: false, error: "Config not found" });
     }
 
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {
-    console.error('Update system config error:', error);
-    res.status(500).json({ success: false, error: '更新配置失败' });
+    console.error("Update system config error:", error);
+    res.status(500).json({ success: false, error: "Failed to update config" });
   }
 };
 
-export const getUserCameraPermissions = async (req: AuthRequest, res: Response) => {
+export const getUserCameraPermissions = async (
+  req: AuthRequest,
+  res: Response,
+) => {
   try {
     const { user_id } = req.params;
 
     const result = await query(
       `SELECT ucp.*, c.name as camera_name, c.location
-       FROM user_camera_permissions ucp
-       JOIN cameras c ON ucp.camera_id = c.id
-       WHERE ucp.user_id = $1`,
-      [user_id]
+         FROM user_camera_permissions ucp
+         JOIN cameras c ON ucp.camera_id = c.id
+        WHERE ucp.user_id = $1`,
+      [user_id],
     );
 
     res.json({ success: true, data: result.rows });
   } catch (error) {
-    console.error('Get user camera permissions error:', error);
-    res.status(500).json({ success: false, error: '获取权限列表失败' });
+    console.error("Get user camera permissions error:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to fetch permissions" });
   }
 };
 
-export const updateUserCameraPermissions = async (req: AuthRequest, res: Response) => {
+export const updateUserCameraPermissions = async (
+  req: AuthRequest,
+  res: Response,
+) => {
   try {
     const { user_id } = req.params;
     const { permissions } = req.body;
 
-    await query('BEGIN');
-
-    await query('DELETE FROM user_camera_permissions WHERE user_id = $1', [user_id]);
-
-    for (const perm of permissions) {
-      await query(
-        `INSERT INTO user_camera_permissions (user_id, camera_id, can_view, can_control)
-         VALUES ($1, $2, $3, $4)`,
-        [user_id, perm.camera_id, perm.can_view, perm.can_control]
-      );
+    if (!Array.isArray(permissions)) {
+      return res
+        .status(400)
+        .json({ success: false, error: "permissions must be an array" });
     }
 
-    await query('COMMIT');
+    await withTransaction(async (client) => {
+      await client.query(
+        "DELETE FROM user_camera_permissions WHERE user_id = $1",
+        [user_id],
+      );
 
-    res.json({ success: true, message: '权限更新成功' });
+      for (const permission of permissions) {
+        await client.query(
+          `INSERT INTO user_camera_permissions (user_id, camera_id, can_view, can_control)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            user_id,
+            permission.camera_id,
+            permission.can_view,
+            permission.can_control,
+          ],
+        );
+      }
+    });
+
+    res.json({ success: true, message: "Permissions updated" });
   } catch (error) {
-    await query('ROLLBACK');
-    console.error('Update user camera permissions error:', error);
-    res.status(500).json({ success: false, error: '更新权限失败' });
+    console.error("Update user camera permissions error:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to update permissions" });
   }
 };

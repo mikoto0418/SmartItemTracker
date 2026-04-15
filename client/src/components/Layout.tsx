@@ -1,24 +1,28 @@
 import React, { useState } from "react";
-import { Layout, Menu, Avatar, Dropdown, Button } from "antd";
+import { Avatar, Button, Dropdown, Layout, Menu } from "antd";
 import {
   DashboardOutlined,
-  VideoCameraOutlined,
+  EnvironmentOutlined,
   FileTextOutlined,
-  TeamOutlined,
-  SettingOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PictureOutlined,
+  SettingOutlined,
+  TeamOutlined,
   UserOutlined,
+  VideoCameraOutlined,
 } from "@ant-design/icons";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/auth";
 
 const { Header, Sider, Content } = Layout;
 
 const menuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "数据看板" },
+  { key: "/finder", icon: <EnvironmentOutlined />, label: "找东西" },
   { key: "/cameras", icon: <VideoCameraOutlined />, label: "摄像头管理" },
+  { key: "/captures", icon: <PictureOutlined />, label: "截图记录" },
   { key: "/records", icon: <FileTextOutlined />, label: "识别记录" },
   { key: "/users", icon: <TeamOutlined />, label: "用户管理" },
   { key: "/settings", icon: <SettingOutlined />, label: "系统设置" },
@@ -103,6 +107,7 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             )}
           </div>
         </div>
+
         <Menu
           mode="inline"
           selectedKeys={[location.pathname]}
@@ -138,6 +143,7 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             onClick={() => setCollapsed(!collapsed)}
             style={{ color: "#6b7280" }}
           />
+
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Avatar
               size={32}

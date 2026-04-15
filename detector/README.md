@@ -1,0 +1,39 @@
+# Detector Service
+
+最小 YOLO 检测服务。
+
+## 启动
+
+```bash
+pip install -r detector/requirements.txt
+uvicorn detector.app:app --host 0.0.0.0 --port 8010
+```
+
+## 本地冒烟模式
+
+如果本机暂时没有装 `ultralytics` 或你只是想先验证整条链路，可以先用 mock 模式：
+
+```bash
+set DETECTOR_USE_MOCK=true
+uvicorn detector.app:app --host 0.0.0.0 --port 8010
+```
+
+## 接口
+
+### `POST /detect`
+
+请求体：
+
+```json
+{
+  "image_url": "http://...",
+  "target_labels": ["cell phone"],
+  "confidence": 0.25
+}
+```
+
+## ?? YOLO ??
+
+?? `ultralytics` ???? `DETECTOR_USE_MOCK` ?????? YOLO?
+
+???????????????????????????????????????

@@ -5,6 +5,8 @@ import DevTools from "./components/DevTools";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Cameras from "./pages/Cameras";
+import Captures from "./pages/Captures";
+import Finder from "./pages/Finder";
 import Records from "./pages/Records";
 import Users from "./pages/Users";
 import Settings from "./pages/Settings";
@@ -30,7 +32,9 @@ function App() {
       <Layout>
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/finder" element={<Finder />} />
           <Route path="/cameras" element={<Cameras />} />
+          <Route path="/captures" element={<Captures />} />
           <Route path="/records" element={<Records />} />
           <Route path="/users" element={<Users />} />
           <Route path="/settings" element={<Settings />} />

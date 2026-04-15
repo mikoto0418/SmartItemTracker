@@ -87,6 +87,38 @@ const seedData = async () => {
     );
   }
 
+  const phoneType = await query(
+    `SELECT id
+       FROM item_types
+      WHERE name = $1
+      LIMIT 1`,
+    ["手机"],
+  );
+
+  if (phoneType.rows.length > 0) {
+    await query(
+      `INSERT INTO auto_detect_rules (
+         item_type_id,
+         display_name,
+         prompt_hint,
+         exclude_hint,
+         enabled,
+         confidence_threshold,
+         sort_order
+       )
+       VALUES ($1, $2, $3, $4, true, $5, $6)
+       ON CONFLICT (item_type_id, display_name) DO NOTHING`,
+      [
+        phoneType.rows[0].id,
+        "手机",
+        "只识别画面中清晰可见的手机、智能手机或手机背面",
+        "不要把手机壳图案、手机包装盒、纯手机图片海报识别成手机",
+        0.7,
+        10,
+      ],
+    );
+  }
+
   console.log("Database seeding completed!");
 };
 

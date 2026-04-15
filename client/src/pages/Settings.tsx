@@ -15,8 +15,9 @@ import {
   Row,
   Col,
 } from "antd";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { dashboardApi, itemApi } from "../services/api";
+import AutoDetectRulesPanel from "../components/AutoDetectRulesPanel";
 
 interface SystemConfig {
   key: string;
@@ -228,6 +229,8 @@ const Settings: React.FC = () => {
           ]}
         />
       </Card>
+
+      <AutoDetectRulesPanel itemTypes={itemTypes} />
 
       <Modal
         title="添加物品类型"

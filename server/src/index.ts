@@ -13,6 +13,7 @@ import seedData from "./config/seed";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import authRoutes from "./routes/auth";
 import cameraRoutes from "./routes/camera";
+import captureRoutes from "./routes/capture";
 import itemRoutes from "./routes/item";
 import dashboardRoutes from "./routes/dashboard";
 
@@ -34,6 +35,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/cameras", cameraRoutes);
+app.use("/api/captures", captureRoutes);
 app.use("/api/items", itemRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 

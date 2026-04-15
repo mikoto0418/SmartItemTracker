@@ -3,7 +3,7 @@ export interface User {
   username: string;
   email: string;
   password_hash: string;
-  role: 'admin' | 'user';
+  role: "admin" | "user";
   avatar_url?: string;
   is_active: boolean;
   last_login?: Date;
@@ -18,7 +18,7 @@ export interface Camera {
   hls_url?: string;
   location?: string;
   location_desc?: string;
-  status: 'online' | 'offline' | 'error';
+  status: "online" | "offline" | "error";
   last_heartbeat?: Date;
   cpu_usage?: number;
   memory_usage?: number;
@@ -43,6 +43,7 @@ export interface ItemRecord {
   id: number;
   camera_id: number;
   item_type_id: number;
+  source_capture_id?: number | null;
   item_name?: string;
   location_desc?: string;
   image_path?: string;
@@ -68,7 +69,7 @@ export interface UserCameraPermission {
 export interface SystemConfig {
   key: string;
   value: string;
-  value_type: 'string' | 'number' | 'boolean' | 'json';
+  value_type: "string" | "number" | "boolean" | "json";
   description?: string;
   category?: string;
   updated_by?: number;
@@ -78,7 +79,7 @@ export interface SystemConfig {
 export interface Alert {
   id: number;
   type: string;
-  severity: 'info' | 'warning' | 'error' | 'critical';
+  severity: "info" | "warning" | "error" | "critical";
   title: string;
   message?: string;
   camera_id?: number;
@@ -92,7 +93,7 @@ export interface PaginationParams {
   page: number;
   pageSize: number;
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
+  sortOrder?: "asc" | "desc";
 }
 
 export interface PaginatedResponse<T> {
@@ -118,4 +119,18 @@ export interface DashboardStats {
   recognitionTrend: { date: string; count: number }[];
   itemDistribution: { name: string; value: number }[];
   hourlyDistribution: { hour: number; count: number }[];
+}
+
+export interface CameraCapture {
+  id: number;
+  camera_id: number;
+  item_record_id?: number | null;
+  capture_mode: string;
+  image_path: string;
+  thumbnail_path?: string | null;
+  captured_at: Date;
+  created_at: Date;
+  detect_status: "pending" | "failed" | "recognized";
+  detect_message?: string | null;
+  manual_prompt_hint?: string | null;
 }

@@ -42,3 +42,7 @@ tmp/
 temp/
 *.tmp
 *.temp
+.logs/
+.superpowers/
+detector/logs/
+detector/__pycache__/

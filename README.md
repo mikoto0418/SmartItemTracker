@@ -1,129 +1,123 @@
-# SmartItem Tracker Admin
+# SmartItemTracker
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)
-![React](https://img.shields.io/badge/React-18-61dafb)
+基于 `React + Express + PostgreSQL` 的智能物品追踪后台原型。
 
-> 基于 AI 视觉识别的智能物品追踪管理平台，通过摄像头节点实现物品位置实时追踪与历史记录管理。
+当前仓库已经具备：
 
-SmartItem Tracker Admin 是一个企业级的物品追踪管理系统，支持多摄像头节点管理、AI 物品识别记录、数据可视化分析，适用于家庭、办公、仓储等场景的物品定位需求。
+- 登录、看板、摄像头、截图记录、识别记录、用户、系统设置等后台页面
+- 独立的“找东西”页面，可直接查看物品最后位置和最近记录
+- 用户、摄像头、截图记录、识别记录、系统配置的基础 CRUD
+- PostgreSQL、Redis、MinIO、Docker Compose 的工程化基础
+- USB 摄像头实时预览与固定间隔自动截图
+- 浏览器本地截图上传后端并单独保存为“截图记录”
+- 截图记录直接转成“识别记录”，形成从拍图到找东西的最小闭环
+- 可接独立 YOLO 检测服务，把截图自动转成识别记录
+
+当前仓库还没有完整实现：
+
+- 真正的 AI 目标检测模型接入
+- 完整的 RTSP/HLS 网络摄像头播放与识别闭环
+- 页面关闭后继续运行的后台常驻采集
+- Swagger / OpenAPI 文档页面
+
+所以这个项目当前更适合作为“可继续开发的后台原型”，还不是完整生产级智能找物系统。
 
 ---
 
-## 功能特性
-
-- **摄像头节点管理** - 支持 RTSP/HLS 流接入，实时监控节点在线状态与健康指标
-- **物品识别记录** - AI 视觉识别物品类型，记录出现位置与时间，支持图片预览
-- **数据可视化看板** - ECharts 驱动的多维数据统计图表，直观展示识别趋势
-- **用户权限管理** - 基于角色的访问控制，精细化摄像头访问权限配置
-- **系统配置中心** - 物品类别、识别阈值、数据保留策略等参数灵活配置
-
----
-
-## 技术栈
+## 1. 技术栈
 
 ### 前端
 
-![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.3-3178c6?logo=typescript&logoColor=white)
-![Ant Design](https://img.shields.io/badge/Ant%20Design-5-0170fe?logo=antdesign&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=white)
+- React 18
+- TypeScript
+- Ant Design 5
+- Vite 5
+- Zustand
+- ECharts
 
 ### 后端
 
-![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
-![Socket.io](https://img.shields.io/badge/Socket.io-4-010101?logo=socketdotio&logoColor=white)
+- Node.js 20
+- Express 4
+- TypeScript
+- Socket.IO
 
-### 数据存储
+### 基础服务
 
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169e1?logo=postgresql&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-7-dc382d?logo=redis&logoColor=white)
-![MinIO](https://img.shields.io/badge/MinIO-c72e49?logo=minio&logoColor=white)
-
-### 开发工具
-
-![Docker](https://img.shields.io/badge/Docker-2496ed?logo=docker&logoColor=white)
-![ESLint](https://img.shields.io/badge/ESLint-4b32c3?logo=eslint&logoColor=white)
-![Prettier](https://img.shields.io/badge/Prettier-f7b93e?logo=prettier&logoColor=white)
+- PostgreSQL 15
+- Redis 7
+- MinIO
+- Docker Compose
 
 ---
 
-## 前置要求
+## 2. 当前功能边界
 
-| 依赖           | 版本要求 | 说明              |
-| -------------- | -------- | ----------------- |
-| Node.js        | >= 20.0  | 推荐使用 LTS 版本 |
-| Docker         | >= 24.0  | 用于一键部署      |
-| Docker Compose | >= 2.0   | 容器编排          |
+### 已完成
 
-**本地开发可选依赖：**
+- 账号登录与角色区分
+- 摄像头基础管理
+- 截图记录列表、删除、按摄像头筛选
+- 截图记录转识别记录
+- 识别记录列表、详情、导出
+- 用户管理与摄像头权限配置
+- 系统配置读取与更新
+- 数据看板统计
+- USB 摄像头实时预览
+- 固定间隔自动截图
+- 本地浏览器截图上传并保存到对象存储
+
+### 进行中 / 未完成
+
+- 网络摄像头真实视频流接入
+- 真正的 AI 识别能力
+- 图片生命周期清理
+- 页面关闭后仍可持续采集
+- 更完整的自动化测试体系
+
+---
+
+## 3. 前置要求
+
+### 必需
+
+- Node.js >= 20
+- npm >= 10
+
+### 推荐
+
+- Docker Desktop / Docker Engine
+- Docker Compose
+
+### 本地开发常用依赖
 
 - PostgreSQL 15+
 - Redis 7+
 - MinIO
 
----
+说明：
 
-## 安装与运行
-
-### 方式一：Docker 一键部署（推荐）
-
-```bash
-# 克隆项目
-git clone [your-repo-url]
-cd SmartItemTrackerAdmin
-
-# 启动所有服务
-docker-compose up -d
-
-# 查看运行状态
-docker-compose ps
-```
-
-服务启动后：
-
-- 前端访问：`http://localhost:80`
-- 后端 API：`http://localhost:5000`
-- MinIO 控制台：`http://localhost:9001`
-
-### 方式二：本地开发
-
-```bash
-# 克隆项目
-git clone [your-repo-url]
-cd SmartItemTrackerAdmin
-
-# 安装依赖
-npm install
-cd server && npm install
-cd ../client && npm install
-cd ..
-
-# 配置环境变量
-cp .env.example .env
-# 编辑 .env 文件，配置数据库连接等信息
-
-# 启动基础服务（PostgreSQL、Redis、MinIO）
-docker-compose up -d postgres redis minio
-
-# 启动开发服务器
-npm run dev
-```
-
-### 默认账号
-
-| 用户名 | 密码     | 角色   |
-| ------ | -------- | ------ |
-| admin  | admin123 | 管理员 |
+- PostgreSQL 是后端启动的必需依赖
+- Redis 当前已经做成可降级依赖，离线时服务仍可启动，但不会使用缓存
+- MinIO 当前也已做成可降级依赖，离线时读取历史对象不会崩，但上传截图类接口会返回明确错误
+- 如果要实际验证 USB 自动截图上传，建议启动 MinIO
 
 ---
 
-## 环境变量配置
+## 4. 默认账号
 
-创建 `.env` 文件并配置以下变量：
+服务首次启动并执行 seed 后，默认会创建：
+
+| 用户名  | 密码       | 角色     |
+| ------- | ---------- | -------- |
+| `admin` | `admin123` | 管理员   |
+| `user`  | `user123`  | 普通用户 |
+
+---
+
+## 5. 环境变量
+
+根目录可放置 `.env` 文件，未配置时会使用开发默认值。
 
 ```env
 # Server
@@ -145,121 +139,168 @@ REDIS_PASSWORD=
 # MinIO
 MINIO_ENDPOINT=localhost
 MINIO_PORT=9000
+MINIO_USE_SSL=false
 MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin
+MINIO_BUCKET_NAME=item-tracker
 
 # JWT
-JWT_SECRET=your-secret-key
+JWT_SECRET=your-super-secret-jwt-key-change-in-production
 JWT_EXPIRES_IN=7d
+
+# CORS
+CORS_ORIGIN=http://localhost:3000
 ```
 
-完整配置参见 `.env.example` 文件。
+完整示例见 [`.env.example`](./.env.example)。
 
 ---
 
-## 项目结构
+## 6. 本地开发启动
 
+### 方式 A：最常用的本地开发方式
+
+先启动基础服务：
+
+```bash
+docker compose up -d postgres redis minio
 ```
-SmartItemTrackerAdmin/
-├── client/                      # 前端应用
-│   ├── src/
-│   │   ├── components/          # 公共组件
-│   │   ├── pages/               # 页面组件
-│   │   ├── services/            # API 服务封装
-│   │   ├── store/               # 状态管理
-│   │   └── utils/               # 工具函数
-│   └── vite.config.ts           # Vite 配置
-│
-├── server/                      # 后端服务
-│   ├── src/
-│   │   ├── config/              # 配置文件
-│   │   ├── controllers/         # 控制器
-│   │   ├── middleware/          # 中间件
-│   │   ├── routes/              # 路由定义
-│   │   ├── services/            # 业务逻辑
-│   │   └── types/               # TypeScript 类型
-│   └── tsconfig.json
-│
-├── docker/                      # Docker 配置
-│   ├── nginx/                   # Nginx 配置
-│   ├── Dockerfile.client        # 前端镜像
-│   └── Dockerfile.server        # 后端镜像
-│
-├── docs/                        # 项目文档
-├── docker-compose.yml           # 容器编排配置
-├── .env.example                 # 环境变量示例
-└── package.json                 # 根配置
+
+再安装依赖：
+
+```bash
+npm ci
+npm ci --prefix server
+npm ci --prefix client
+```
+
+最后启动前后端开发服务：
+
+```bash
+npm run dev
+```
+
+启动后默认地址：
+
+- 前端：`http://localhost:3000`
+- 后端：`http://localhost:5000`
+- 健康检查：`http://localhost:5000/api/health`
+- MinIO Console：`http://localhost:9001`
+
+### 方式 B：只启动后端
+
+```bash
+npm ci --prefix server
+npm run dev --prefix server
 ```
 
 ---
 
-## 协作与贡献
+## 7. Docker 运行
 
-我们欢迎所有形式的贡献！请阅读 [贡献指南](./docs/GIT-WORKFLOW.md) 了解详细流程。
+一键启动：
 
-### 分支策略
-
-本项目采用 Git Flow 简化版工作流：
-
-| 分支        | 用途         |
-| ----------- | ------------ |
-| `main`      | 生产环境代码 |
-| `develop`   | 开发集成分支 |
-| `feature/*` | 功能开发     |
-| `hotfix/*`  | 紧急修复     |
-
-### 提交规范
-
-遵循 [Conventional Commits](https://www.conventionalcommits.org/) 规范：
-
-```
-feat(camera): add WebRTC preview support
-fix(auth): resolve token refresh issue
-docs: update API documentation
+```bash
+docker compose up -d
 ```
 
-### Pull Request 流程
+默认端口：
 
-1. Fork 本仓库
-2. 创建功能分支：`git checkout -b feature/your-feature`
-3. 提交变更：`git commit -m "feat: your feature"`
-4. 推送分支：`git push origin feature/your-feature`
-5. 创建 Pull Request 到 `develop` 分支
+- 前端：`http://localhost`
+- 后端：`http://localhost:5000`
+- PostgreSQL：`5432`
+- Redis：`6379`
+- MinIO API：`9000`
+- MinIO Console：`9001`
+
+说明：
+
+- `docker/Dockerfile.client` 当前使用的是 `serve -s dist -l 80`
+- `docker/nginx/default.conf` 目前还没有接入当前运行链路
 
 ---
 
-## API 文档
+## 8. API 现状
 
-启动服务后访问 Swagger 文档：
+当前仓库没有 Swagger 页面，也没有 `/api/docs` 路由。
 
+现有主要接口前缀：
+
+- `/api/auth`
+- `/api/cameras`
+- `/api/captures`
+- `/api/items`
+- `/api/dashboard`
+- `/api/health`
+
+其中本次新增：
+
+- `POST /api/cameras/:id/captures`
+- `GET /api/cameras/:id/captures`
+- `GET /api/captures`
+- `DELETE /api/captures/:id`
+- `POST /api/captures/local-browser`
+- `POST /api/captures/:id/recognize`
+- `POST /api/captures/:id/detect`
+
+---
+
+## 9. 项目结构
+
+```text
+SmartItemTracker/
+├─ client/                  # React 前端
+│  ├─ src/components/
+│  ├─ src/pages/
+│  ├─ src/services/
+│  └─ src/store/
+├─ server/                  # Express 后端
+│  ├─ src/config/
+│  ├─ src/controllers/
+│  ├─ src/middleware/
+│  ├─ src/routes/
+│  ├─ src/services/
+│  └─ src/types/
+├─ docker/                  # Docker 构建文件
+├─ docs/                    # 文档
+├─ docker-compose.yml
+├─ .env.example
+└─ package.json
 ```
-http://localhost:5000/api/docs
+
+---
+
+## 10. 常用命令
+
+```bash
+# 根目录开发
+npm run dev
+
+# 构建前后端
+npm run build
+
+# 仅构建后端
+npm run build --prefix server
+
+# 仅构建前端
+npm run build --prefix client
+
+# 启动全部容器
+docker compose up -d
+
+# 关闭全部容器
+docker compose down
 ```
 
-[可在此补充 API 端点说明]
-
 ---
 
-## 许可证
+## 11. 当前开发建议
 
-本项目基于 [MIT License](./LICENSE) 开源。
+现在推荐的开发顺序：
 
----
+1. 先把 USB 自动截图功能稳定下来
+2. 再做截图记录到识别结果的转换
+3. 再补网络摄像头真实视频流接入
+4. 最后再做真正的 AI 模型识别闭环
 
-## 联系方式
-
-- 项目维护者：[Your Name]
-- 邮箱：[your-email@example.com]
-- Issues：[GitHub Issues 链接]
-
----
-
-## 致谢
-
-感谢以下开源项目：
-
-- [React](https://react.dev/) - 前端框架
-- [Ant Design](https://ant.design/) - UI 组件库
-- [ECharts](https://echarts.apache.org/) - 数据可视化
-- [Express](https://expressjs.com/) - 后端框架
-- [PostgreSQL](https://www.postgresql.org/) - 数据库
+不要一开始就直接上模型，否则会被视频接入、存储、运行时稳定性问题反复卡住。

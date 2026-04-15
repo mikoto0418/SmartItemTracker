@@ -12,6 +12,7 @@ const minioClient = new MinioClient({
 
 const DATA_URL_PATTERN = /^data:(.+?);base64,(.+)$/;
 const DEFAULT_URL_EXPIRY = 60 * 60 * 24 * 7;
+let minioReady = false;
 
 const getExtensionFromMime = (mimeType: string) => {
   if (mimeType.includes("png")) return "png";
@@ -34,10 +35,21 @@ const getContentTypeFromExtension = (extension: string) => {
 };
 
 export const ensureMinioBucket = async () => {
+  minioReady = false;
   const bucketExists = await minioClient.bucketExists(config.minio.bucketName);
 
   if (!bucketExists) {
     await minioClient.makeBucket(config.minio.bucketName, "us-east-1");
+  }
+
+  minioReady = true;
+};
+
+export const isMinioReady = () => minioReady;
+
+export const assertMinioReady = () => {
+  if (!minioReady) {
+    throw new Error("Object storage is unavailable");
   }
 };
 
@@ -49,6 +61,8 @@ export const uploadBase64Image = async (
   dataUrl: string,
   objectPrefix = "records",
 ) => {
+  assertMinioReady();
+
   const matched = dataUrl.match(DATA_URL_PATTERN);
   if (!matched) {
     throw new Error("Invalid data url");
@@ -73,6 +87,7 @@ export const uploadBase64Image = async (
 };
 
 export const getSignedObjectUrl = async (objectName: string) => {
+  assertMinioReady();
   return minioClient.presignedGetObject(
     config.minio.bucketName,
     objectName,
@@ -90,6 +105,10 @@ export const resolveStoredImagePath = async (storedPath?: string | null) => {
     storedPath.startsWith("https://") ||
     storedPath.startsWith("data:")
   ) {
+    return storedPath;
+  }
+
+  if (!minioReady) {
     return storedPath;
   }
 

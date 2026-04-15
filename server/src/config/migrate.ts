@@ -115,11 +115,81 @@ const createTables = async () => {
   `);
 
   await query(`
+    CREATE TABLE IF NOT EXISTS camera_captures (
+      id SERIAL PRIMARY KEY,
+      camera_id INTEGER REFERENCES cameras(id) ON DELETE CASCADE,
+      item_record_id INTEGER REFERENCES item_records(id) ON DELETE SET NULL,
+      capture_mode VARCHAR(20) NOT NULL DEFAULT 'interval',
+      image_path TEXT NOT NULL,
+      thumbnail_path TEXT,
+      captured_at TIMESTAMP NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS auto_detect_rules (
+      id SERIAL PRIMARY KEY,
+      item_type_id INTEGER NOT NULL REFERENCES item_types(id) ON DELETE CASCADE,
+      display_name VARCHAR(100) NOT NULL,
+      prompt_hint TEXT,
+      exclude_hint TEXT,
+      enabled BOOLEAN DEFAULT true,
+      confidence_threshold DECIMAL(4,2) DEFAULT 0.70,
+      sort_order INTEGER DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (item_type_id, display_name)
+    );
+  `);
+
+  await query(`
+    ALTER TABLE item_records
+    ADD COLUMN IF NOT EXISTS source_capture_id INTEGER REFERENCES camera_captures(id) ON DELETE SET NULL;
+  `);
+
+  await query(`
+    ALTER TABLE camera_captures
+    ADD COLUMN IF NOT EXISTS item_record_id INTEGER REFERENCES item_records(id) ON DELETE SET NULL;
+  `);
+
+  await query(`
+    ALTER TABLE camera_captures
+    ADD COLUMN IF NOT EXISTS detect_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    ADD COLUMN IF NOT EXISTS detect_message TEXT,
+    ADD COLUMN IF NOT EXISTS manual_prompt_hint TEXT;
+  `);
+
+  await query(`
+    UPDATE camera_captures cc
+       SET item_record_id = ir.id
+      FROM item_records ir
+     WHERE ir.source_capture_id = cc.id
+       AND cc.item_record_id IS NULL;
+  `);
+
+  await query(`
+    UPDATE camera_captures
+       SET detect_status = 'recognized',
+           detect_message = NULL
+     WHERE item_record_id IS NOT NULL
+       AND detect_status <> 'recognized';
+  `);
+
+  await query(`
     CREATE INDEX IF NOT EXISTS idx_item_records_camera_id ON item_records(camera_id);
     CREATE INDEX IF NOT EXISTS idx_item_records_item_type_id ON item_records(item_type_id);
     CREATE INDEX IF NOT EXISTS idx_item_records_recognized_at ON item_records(recognized_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_item_records_source_capture_id
+      ON item_records(source_capture_id)
+      WHERE source_capture_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_cameras_status ON cameras(status);
     CREATE INDEX IF NOT EXISTS idx_alerts_is_read ON alerts(is_read);
+    CREATE INDEX IF NOT EXISTS idx_camera_captures_camera_id ON camera_captures(camera_id);
+    CREATE INDEX IF NOT EXISTS idx_camera_captures_item_record_id ON camera_captures(item_record_id);
+    CREATE INDEX IF NOT EXISTS idx_camera_captures_captured_at ON camera_captures(captured_at);
+    CREATE INDEX IF NOT EXISTS idx_auto_detect_rules_enabled ON auto_detect_rules(enabled);
+    CREATE INDEX IF NOT EXISTS idx_auto_detect_rules_item_type_id ON auto_detect_rules(item_type_id);
   `);
 
   console.log("Database migrations completed successfully!");
